@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15140f">
+<meta name="description" content="Signal Ledger — position size calculator and trade journal for forex/crypto/metals signals.">
+<title>Signal Ledger</title>
+<style>
+  :root{
+    --ink:#15140f;
+    --ink-2:#1c1a14;
+    --paper:#eae5d8;
+    --paper-dim:#a8a190;
+    --line:#38352a;
+    --gold:#c8a24a;
+    --gold-dim:#8a713a;
+    --green:#7ea87a;
+    --red:#b9695a;
+    --font-display: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  .tj-root{
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--font-body);
+    padding:0;
+    border-radius:10px;
+    overflow:hidden;
+    min-height:600px;
+  }
+  .tj-head{
+    padding:22px 24px 16px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .tj-brand{font-family:var(--font-display); font-size:22px; letter-spacing:0.3px;}
+  .tj-brand span{color:var(--gold);}
+  .tj-sub{font-size:11px; color:var(--paper-dim); letter-spacing:1.5px; text-transform:uppercase; margin-top:4px;}
+  .tj-balance{text-align:right;}
+  .tj-balance .num{font-family:var(--font-mono); font-size:24px; font-variant-numeric:tabular-nums;}
+  .tj-balance .lbl{font-size:10px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:1.5px;}
+  .tj-tabs{display:flex; gap:2px; padding:0 24px; border-bottom:1px solid var(--line); background:var(--ink-2);}
+  .tj-tab{
+    padding:12px 16px; font-size:13px; letter-spacing:0.3px; cursor:pointer;
+    color:var(--paper-dim); border-bottom:2px solid transparent; user-select:none;
+  }
+  .tj-tab.active{color:var(--gold); border-bottom-color:var(--gold);}
+  .tj-body{padding:22px 24px 32px;}
+  .tj-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media (max-width:640px){.tj-grid{grid-template-columns:1fr;}}
+  .tj-field{margin-bottom:14px;}
+  .tj-field label{display:block; font-size:11px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;}
+  .tj-field input, .tj-field select{
+    width:100%; background:var(--ink-2); border:1px solid var(--line); color:var(--paper);
+    padding:9px 10px; border-radius:5px; font-family:var(--font-mono); font-size:14px;
+  }
+  .tj-field input:focus, .tj-field select:focus{outline:none; border-color:var(--gold-dim);}
+  .tj-row{display:flex; gap:10px; align-items:center;}
+  .tj-toggle{display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; width:fit-content;}
+  .tj-toggle div{padding:7px 14px; font-size:12px; cursor:pointer; color:var(--paper-dim);}
+  .tj-toggle div.active{background:var(--gold-dim); color:var(--ink);}
+  .tj-panel{
+    background:var(--ink-2); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px;
+  }
+  .tj-panel h4{margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--gold); font-weight:600;}
+  .tj-kv{display:flex; justify-content:space-between; padding:5px 0; font-size:13px; border-bottom:1px dashed var(--line);}
+  .tj-kv:last-child{border-bottom:none;}
+  .tj-kv .k{color:var(--paper-dim);}
+  .tj-kv .v{font-family:var(--font-mono); font-variant-numeric:tabular-nums;}
+  .tj-btn{
+    background:var(--gold); color:var(--ink); border:none; padding:11px 20px; border-radius:6px;
+    font-size:13px; font-weight:600; letter-spacing:0.3px; cursor:pointer; width:100%;
+  }
+  .tj-btn:hover{background:#d9b45f;}
+  .tj-btn.ghost{background:transparent; border:1px solid var(--line); color:var(--paper); width:auto;}
+  .tj-btn.small{padding:6px 12px; font-size:11px; width:auto;}
+  .tj-btn.danger{background:var(--red); color:var(--ink);}
+  .tj-warn{background:#2a2117; border:1px solid var(--gold-dim); border-radius:6px; padding:10px 12px; font-size:12px; color:var(--gold); margin-bottom:14px;}
+  .tj-daycard{border:1px solid var(--line); border-radius:8px; margin-bottom:16px; overflow:hidden;}
+  .tj-daycard-head{background:var(--ink-2); padding:10px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;}
+  .tj-daycard-head .date{font-family:var(--font-display); font-size:15px;}
+  .tj-daycard-head .meta{font-size:11px; color:var(--paper-dim); font-family:var(--font-mono);}
+  .tj-trade{padding:12px 16px; border-top:1px solid var(--line); font-size:13px;}
+  .tj-trade-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .tj-sym{font-weight:600; letter-spacing:0.3px;}
+  .badge{font-size:10px; padding:3px 8px; border-radius:20px; text-transform:uppercase; letter-spacing:0.5px;}
+  .badge.open{background:#3a3620; color:var(--gold);}
+  .badge.tp1, .badge.tp2{background:#243a24; color:var(--green);}
+  .badge.sl{background:#3a2420; color:var(--red);}
+  .badge.manual{background:#26303a; color:#8bb0c9;}
+  .tj-trade-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; font-family:var(--font-mono); font-size:12px; color:var(--paper-dim); margin-bottom:8px;}
+  @media (max-width:640px){.tj-trade-grid{grid-template-columns:repeat(2,1fr);}}
+  .tj-trade-grid div b{display:block; color:var(--paper); font-size:13px;}
+  .tj-actions{display:flex; gap:6px; flex-wrap:wrap;}
+  .pnl-pos{color:var(--green);}
+  .pnl-neg{color:var(--red);}
+  .tj-empty{text-align:center; padding:40px 20px; color:var(--paper-dim); font-size:13px;}
+  .tj-footer-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:18px;}
+  @media (max-width:640px){.tj-footer-stats{grid-template-columns:repeat(2,1fr);}}
+  .tj-stat{background:var(--ink-2); border:1px solid var(--line); border-radius:8px; padding:12px 14px;}
+  .tj-stat .lbl{font-size:10px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:1px;}
+  .tj-stat .num{font-family:var(--font-mono); font-size:18px; margin-top:4px; font-variant-numeric:tabular-nums;}
+  .tj-note{font-size:11.5px; color:var(--paper-dim); line-height:1.5; margin-top:4px;}
+  .tj-inline-input{width:90px; display:inline-block;}
+
+
+  /* ---- page shell / deploy-ready responsive wrapper ---- */
+  html, body{ height:100%; }
+  body{
+    margin:0;
+    background:var(--ink);
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:28px 16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .tj-root{
+    width:100%;
+    max-width:760px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.4);
+  }
+  @media (max-width:480px){
+    body{ padding:0; }
+    .tj-root{ border-radius:0; min-height:100vh; box-shadow:none; }
+    .tj-head{ flex-direction:column; align-items:flex-start; padding:16px 16px 12px; }
+    .tj-balance{ text-align:left; }
+    .tj-body{ padding:16px 14px 28px; }
+    .tj-tabs{ padding:0 16px; }
+    .tj-row{ flex-direction:column; }
+    .tj-row .tj-field{ width:100%; }
+    .tj-grid{ gap:10px; }
+    .tj-brand{ font-size:20px; }
+    .tj-balance .num{ font-size:20px; }
+  }
+  @media (max-width:360px){
+    .tj-trade-grid{ grid-template-columns:1fr 1fr; }
+    .tj-footer-stats{ grid-template-columns:1fr 1fr; }
+  }
+  input, select, textarea, button{ font-size:16px; } /* prevents iOS auto-zoom on focus */
+  .tj-field input, .tj-field select{ font-size:14px; }
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+
+
+<div class="tj-root" id="tjRoot"></div>
+<script>
+(function(){
+  const CUR = () => state.settings.currency || '₹';
+  const STORE_KEY = 'journal_v1';
+  let state = null;
+  let ui = { tab:'new', autoRisk:true, manualRiskAmount:0, closingTradeId:null, closeCustomPrice:'' };
+  let draft = { symbol:'', instrument:'xauusd', contractSize:100, lotStep:0.01, direction:'buy',
+                entry:'', sl:'', tp1:'', tp2:'', date: todayStr(), zoneNote:'', rawSignal:'' };
+
+  const CRYPTO_LIST = ['BTC','ETH','XRP','SOL','DOGE','LTC','ADA','BNB','AVAX','DOT','MATIC','LINK','TRX','SHIB','ATOM','XLM','UNI','ETC','FIL','APT','ARB','OP','NEAR','ICP','PEPE'];
+  const FX_LIST = ['USD','EUR','GBP','JPY','AUD','NZD','CAD','CHF','SGD','HKD','ZAR','MXN','TRY','CNH'];
+
+  function detectInstrument(symbolRaw){
+    const s = (symbolRaw||'').toUpperCase().replace(/[\/\-\s]/g,'');
+    if(/^XAU/.test(s) || s.includes('GOLD')) return {key:'xauusd', ...PRESETS.xauusd};
+    if(/^XAG/.test(s) || s.includes('SILVER')) return {key:'xagusd', ...PRESETS.xagusd};
+    for(const c of CRYPTO_LIST){ if(s.startsWith(c)) return {key:'crypto', ...PRESETS.crypto}; }
+    if(s.length===6){
+      const a=s.slice(0,3), b=s.slice(3,6);
+      if(FX_LIST.includes(a) && FX_LIST.includes(b)) return {key:'fx_std', ...PRESETS.fx_std};
+    }
+    return {key:'custom', ...PRESETS.custom};
+  }
+
+  function parseSignalText(raw){
+    const upper = raw.toUpperCase();
+    const out = {symbol:'', direction:'buy', entry:'', sl:'', tp1:'', tp2:'', zoneNote:''};
+    out.direction = /\bSELL\b/.test(upper) ? 'sell' : 'buy';
+
+    let m = upper.match(/SL[:\s]*([\d,]+\.?\d*)/);
+    if(m) out.sl = m[1].replace(/,/g,'');
+
+    let m1 = upper.match(/T[PG]T?\s*1[:\s]*([\d,]+\.?\d*)/);
+    let m2 = upper.match(/T[PG]T?\s*2[:\s]*([\d,]+\.?\d*)/);
+    if(m1) out.tp1 = m1[1].replace(/,/g,'');
+    if(m2) out.tp2 = m2[1].replace(/,/g,'');
+    if(!out.tp1 || !out.tp2){
+      const ms = upper.match(/(?:TGT|TP)S?[:\s]*([\d,]+\.?\d*)\s*\/\s*([\d,]+\.?\d*)/);
+      if(ms){ out.tp1 = out.tp1||ms[1].replace(/,/g,''); out.tp2 = out.tp2||ms[2].replace(/,/g,''); }
+    }
+
+    let zoneMatch = upper.match(/(?:ZONE|ENTRY|ABV|ABOVE|BLW|BELOW)[:\s]*([\d,]+\.?\d*)\s*-\s*([\d,]+\.?\d*)/);
+    if(!zoneMatch) zoneMatch = upper.match(/([\d,]+\.?\d*)\s*-\s*([\d,]+\.?\d*)/);
+    if(zoneMatch){
+      const a=parseFloat(zoneMatch[1].replace(/,/g,'')), b=parseFloat(zoneMatch[2].replace(/,/g,''));
+      out.entry = String(Math.round(((a+b)/2)*10000)/10000);
+      out.zoneNote = zoneMatch[1]+'-'+zoneMatch[2];
+    } else {
+      const em = upper.match(/(?:ENTRY|ABV|ABOVE|BLW|BELOW)[:\s]*([\d,]+\.?\d*)/);
+      if(em) out.entry = em[1].replace(/,/g,'');
+    }
+    if(!out.entry){
+      const nums = (upper.match(/[\d,]+\.?\d*/g) || []).map(n=>n.replace(/,/g,''));
+      const used = [out.sl, out.tp1, out.tp2].filter(Boolean);
+      const cand = nums.find(n=>!used.includes(n));
+      if(cand) out.entry = cand;
+    }
+
+    const KEYWORDS = ['BUY','SELL','ZONE','ENTRY','ABV','ABOVE','BLW','BELOW','SL','TP','TP1','TP2','TGT','TGT1','TGT2'];
+    let sm = upper.match(/\b(XAUUSD|XAGUSD|GOLD|SILVER|[A-Z]{3,6}USD[T]?|[A-Z]{6})\b/);
+    if(sm && !KEYWORDS.includes(sm[1])) out.symbol = sm[1];
+    else{ const words = raw.trim().split(/\s+/); out.symbol = (words[0]||'').toUpperCase(); }
+    if(out.symbol==='GOLD') out.symbol='XAUUSD';
+    if(out.symbol==='SILVER') out.symbol='XAGUSD';
+    return out;
+  }
+
+  function parseAndFill(text){
+    draft.rawSignal = text;
+    if(!text.trim()) return;
+    const p = parseSignalText(text);
+    draft.symbol = p.symbol; draft.direction = p.direction;
+    if(p.entry) draft.entry = p.entry;
+    if(p.sl) draft.sl = p.sl;
+    if(p.tp1) draft.tp1 = p.tp1;
+    if(p.tp2) draft.tp2 = p.tp2;
+    draft.zoneNote = p.zoneNote;
+    const det = detectInstrument(p.symbol);
+    draft.instrument = det.key; draft.contractSize = det.contractSize; draft.lotStep = det.lotStep;
+  }
+
+  const PRESETS = {
+    xauusd:  {label:'XAUUSD Gold — standard lot (100 oz)', contractSize:100, lotStep:0.01},
+    xauusd_mini: {label:'XAUUSD Gold — mini lot (10 oz)', contractSize:10, lotStep:0.01},
+    xagusd:  {label:'XAGUSD Silver — standard lot (5000 oz)', contractSize:5000, lotStep:0.01},
+    fx_std:  {label:'Forex pair — standard lot (100,000 units)', contractSize:100000, lotStep:0.01},
+    fx_mini: {label:'Forex pair — mini lot (10,000 units)', contractSize:10000, lotStep:0.01},
+    crypto:  {label:'Crypto (BTC/ETH/etc.) — 1 coin/lot', contractSize:1, lotStep:0.001},
+    custom:  {label:'Custom', contractSize:1, lotStep:0.01}
+  };
+
+  function todayStr(){ return new Date().toISOString().slice(0,10); }
+  function fmt(n){ if(n===null||n===undefined||isNaN(n)) return '—';
+    return (n<0?'-':'') + CUR() + Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2, minimumFractionDigits:2}); }
+  function fmtNum(n,d){ if(n===null||n===undefined||isNaN(n)) return '—'; return n.toLocaleString(undefined,{maximumFractionDigits:d===undefined?2:d}); }
+  function num(v){ const n=parseFloat(v); return isNaN(n)?0:n; }
+
+  function defaultState(){
+    return {
+      settings:{ baseCapital:65, day1Pct:12.5, dayNPct:15, reinvestPct:30, currency:'$' },
+      trades:[]
+    };
+  }
+
+  async function load(){
+    try{
+      const r = await window.storage.get(STORE_KEY, false);
+      state = r && r.value ? JSON.parse(r.value) : defaultState();
+    }catch(e){ state = defaultState(); }
+    render();
+  }
+  async function save(){
+    try{ await window.storage.set(STORE_KEY, JSON.stringify(state), false); }catch(e){ console.error('save failed', e); }
+  }
+
+  // ---------- day / risk pool math ----------
+  function distinctDatesSorted(){
+    const s = new Set(state.trades.map(t=>t.date));
+    return Array.from(s).sort();
+  }
+  function dayNumberFor(date){
+    const dates = distinctDatesSorted();
+    if(!dates.includes(date)) dates.push(date);
+    dates.sort();
+    return dates.indexOf(date)+1;
+  }
+  function prevDayProfitFor(date){
+    const dates = distinctDatesSorted().filter(d=>d<date);
+    if(dates.length===0) return 0;
+    const prev = dates[dates.length-1];
+    return state.trades.filter(t=>t.date===prev && t.status!=='open')
+      .reduce((s,t)=>s+(t.pnl||0),0);
+  }
+  function riskAmountForDate(date){
+    const dayNum = dayNumberFor(date);
+    const pct = dayNum<=1 ? state.settings.day1Pct : state.settings.dayNPct;
+    const prevProfit = prevDayProfitFor(date);
+    const pool = state.settings.baseCapital + (state.settings.reinvestPct/100)*prevProfit;
+    return { amount: pool*(pct/100), dayNum, pct, prevProfit, pool };
+  }
+
+  // ---------- trade calc ----------
+  function computeTrade(d, riskAmount){
+    const entry=num(d.entry), sl=num(d.sl), tp1=num(d.tp1), tp2=num(d.tp2);
+    const contractSize=num(d.contractSize)||1, lotStep=num(d.lotStep)||1;
+    let riskPerUnit, profitTP1, profitTP2;
+    if(d.direction==='buy'){ riskPerUnit = entry-sl; profitTP1=tp1-entry; profitTP2=tp2-entry; }
+    else { riskPerUnit = sl-entry; profitTP1=entry-tp1; profitTP2=entry-tp2; }
+    if(riskPerUnit<=0 || !entry || !sl) return null;
+    const riskPerLot = riskPerUnit*contractSize;
+    const rawLots = riskAmount/riskPerLot;
+    let lots = Math.floor(rawLots/lotStep)*lotStep;
+    lots = Math.round(lots*1e6)/1e6;
+    if(lots<0) lots=0;
+    const units = lots*contractSize;
+    const actualRisk = units*riskPerUnit;
+    const potLossTP1 = units*profitTP1;
+    const potLossTP2 = units*profitTP2;
+    const notional = units*entry;
+    return { riskPerUnit, riskPerLot, rawLots, lots, units, actualRisk, potLossTP1, potLossTP2, notional };
+  }
+
+  function closeTrade(trade, exitPrice, status){
+    const units = trade.lots*trade.contractSize;
+    const raw = (exitPrice-trade.entry)*units;
+    const pnl = trade.direction==='buy' ? raw : -raw;
+    trade.status=status; trade.exitPrice=exitPrice; trade.pnl=Math.round(pnl*100)/100; trade.closedAt=new Date().toISOString();
+  }
+
+  // ---------- render ----------
+  function render(){
+    const root = document.getElementById('tjRoot');
+    const runningCapital = state.settings.baseCapital + state.trades.filter(t=>t.status!=='open').reduce((s,t)=>s+(t.pnl||0),0);
+    root.innerHTML = `
+      <div class="tj-head">
+        <div>
+          <div class="tj-brand">Signal <span>Ledger</span></div>
+          <div class="tj-sub">Position sizing &amp; trade journal</div>
+        </div>
+        <div class="tj-balance">
+          <div class="num ${runningCapital>=state.settings.baseCapital?'pnl-pos':'pnl-neg'}">${fmt(runningCapital)}</div>
+          <div class="lbl">Account Balance</div>
+        </div>
+      </div>
+      <div class="tj-tabs">
+        <div class="tj-tab ${ui.tab==='new'?'active':''}" data-tab="new">New Trade</div>
+        <div class="tj-tab ${ui.tab==='journal'?'active':''}" data-tab="journal">Journal</div>
+        <div class="tj-tab ${ui.tab==='settings'?'active':''}" data-tab="settings">Settings</div>
+      </div>
+      <div class="tj-body" id="tjBody"></div>
+    `;
+    root.querySelectorAll('.tj-tab').forEach(el=>el.addEventListener('click', ()=>{ ui.tab=el.dataset.tab; render(); }));
+    const body = document.getElementById('tjBody');
+    if(ui.tab==='new') renderNew(body);
+    else if(ui.tab==='journal') renderJournal(body);
+    else renderSettings(body);
+  }
+
+  function renderNew(body){
+    const info = riskAmountForDate(draft.date);
+    const riskAmount = ui.autoRisk ? info.amount : (ui.manualRiskAmount || info.amount);
+    const calc = computeTrade(draft, riskAmount);
+
+    body.innerHTML = `
+      <div class="tj-warn">Contract sizes vary by broker (especially for crypto and mini/micro lots) — confirm the exact units-per-lot with your broker before relying on this. Margin/leverage isn't calculated here, only risk-based position size. This tool is a calculator, not trading advice.</div>
+      <div class="tj-panel">
+        <h4>Paste signal</h4>
+        <textarea id="f_raw" placeholder="e.g. XAUUSD Buy Zone 4298-4297 SL 4292 TP1 4308 TP2 4317" style="width:100%; min-height:64px; background:var(--ink); border:1px solid var(--line); color:var(--paper); border-radius:5px; padding:9px 10px; font-family:var(--font-mono); font-size:13px; resize:vertical;">${esc(draft.rawSignal)}</textarea>
+        <div class="tj-note">Symbol, direction, entry, SL and targets are pulled out automatically, and the instrument (gold, silver, forex pair, crypto) is detected from the symbol. Everything below is editable if it picks up something wrong.</div>
+      </div>
+      <div class="tj-grid">
+        <div>
+          <div class="tj-field"><label>Symbol / Signal</label><input id="f_symbol" value="${esc(draft.symbol)}" placeholder="e.g. XAUUSD"></div>
+          <div class="tj-field"><label>Detected instrument <span style="color:var(--gold-dim); text-transform:none; letter-spacing:0;">(change if wrong)</span></label>
+            <select id="f_instrument">
+              ${Object.entries(PRESETS).map(([k,p])=>`<option value="${k}" ${draft.instrument===k?'selected':''}>${p.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="tj-row" style="margin-bottom:14px;">
+            <div class="tj-field" style="flex:1; margin-bottom:0;"><label>Contract size (units/lot)</label><input id="f_contractSize" type="number" value="${draft.contractSize}"></div>
+            <div class="tj-field" style="flex:1; margin-bottom:0;"><label>Lot step</label><input id="f_lotStep" type="number" step="0.01" value="${draft.lotStep}"></div>
+          </div>
+          <div class="tj-field"><label>Direction</label>
+            <div class="tj-toggle" id="f_direction">
+              <div data-v="buy" class="${draft.direction==='buy'?'active':''}">Buy</div>
+              <div data-v="sell" class="${draft.direction==='sell'?'active':''}">Sell</div>
+            </div>
+          </div>
+          <div class="tj-row">
+            <div class="tj-field" style="flex:1;"><label>Entry</label><input id="f_entry" type="number" value="${draft.entry}"></div>
+            <div class="tj-field" style="flex:1;"><label>Stop loss</label><input id="f_sl" type="number" value="${draft.sl}"></div>
+          </div>
+          <div class="tj-row">
+            <div class="tj-field" style="flex:1;"><label>TP1</label><input id="f_tp1" type="number" value="${draft.tp1}"></div>
+            <div class="tj-field" style="flex:1;"><label>TP2</label><input id="f_tp2" type="number" value="${draft.tp2}"></div>
+          </div>
+          <div class="tj-field"><label>Trade date</label><input id="f_date" type="date" value="${draft.date}"></div>
+        </div>
+        <div>
+          <div class="tj-panel">
+            <h4>Day ${info.dayNum} risk pool</h4>
+            <div class="tj-kv"><span class="k">Base capital</span><span class="v">${fmt(state.settings.baseCapital)}</span></div>
+            <div class="tj-kv"><span class="k">Previous day profit</span><span class="v">${fmt(info.prevProfit)}</span></div>
+            <div class="tj-kv"><span class="k">Reinvested (${state.settings.reinvestPct}%)</span><span class="v">${fmt(info.prevProfit*state.settings.reinvestPct/100)}</span></div>
+            <div class="tj-kv"><span class="k">Pool (base + reinvested)</span><span class="v">${fmt(info.pool)}</span></div>
+            <div class="tj-kv"><span class="k">Risk % applied (Day ${info.dayNum<=1?'1':'2+'})</span><span class="v">${info.pct}%</span></div>
+            <div class="tj-kv"><span class="k"><b>Auto risk amount / trade</b></span><span class="v"><b>${fmt(info.amount)}</b></span></div>
+            <div class="tj-row" style="margin-top:10px;">
+              <div class="tj-toggle" id="f_autoToggle">
+                <div data-v="auto" class="${ui.autoRisk?'active':''}">Auto</div>
+                <div data-v="manual" class="${!ui.autoRisk?'active':''}">Manual</div>
+              </div>
+              ${!ui.autoRisk?`<input id="f_manualRisk" class="tj-inline-input" type="number" value="${ui.manualRiskAmount||info.amount}" style="background:var(--ink); border:1px solid var(--line); color:var(--paper); padding:7px 8px; border-radius:5px; font-family:var(--font-mono);">`:''}
+            </div>
+          </div>
+          <div class="tj-panel">
+            <h4>Position result</h4>
+            ${calc? `
+              <div class="tj-kv"><span class="k">Risk per unit</span><span class="v">${fmt(calc.riskPerUnit)}</span></div>
+              <div class="tj-kv"><span class="k">Lots</span><span class="v">${fmtNum(calc.lots,2)}</span></div>
+              <div class="tj-kv"><span class="k">Units (lots × contract size)</span><span class="v">${fmtNum(calc.units,2)}</span></div>
+              <div class="tj-kv"><span class="k">Notional value</span><span class="v">${fmt(calc.notional)}</span></div>
+              <div class="tj-kv"><span class="k">Risk amount used</span><span class="v">${fmt(riskAmount)}</span></div>
+              <div class="tj-kv"><span class="k">Actual loss if SL hit</span><span class="v pnl-neg">-${fmt(calc.actualRisk)}</span></div>
+              <div class="tj-kv"><span class="k">Profit if TP1 hit</span><span class="v pnl-pos">+${fmt(calc.potLossTP1)}</span></div>
+              <div class="tj-kv"><span class="k">Profit if TP2 hit</span><span class="v pnl-pos">+${fmt(calc.potLossTP2)}</span></div>
+            ` : `<div class="tj-note">Enter symbol, entry, SL and targets — with SL on the correct side of entry for the chosen direction — to see the calculated position.</div>`}
+          </div>
+          <button class="tj-btn" id="f_confirm" ${!calc||calc.lots<=0||!draft.symbol?'disabled style="opacity:0.5;cursor:not-allowed;"':''}>Confirm &amp; Register Trade</button>
+        </div>
+      </div>
+    `;
+
+    const rawEl = document.getElementById('f_raw');
+    rawEl.addEventListener('paste', e=>{ setTimeout(()=>{ parseAndFill(rawEl.value); render(); }, 0); });
+    rawEl.addEventListener('change', e=>{ parseAndFill(e.target.value); render(); });
+    rawEl.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); parseAndFill(rawEl.value); render(); } });
+    document.getElementById('f_symbol').addEventListener('input', e=>{draft.symbol=e.target.value; syncButtonOnly();});
+    document.getElementById('f_instrument').addEventListener('change', e=>{
+      draft.instrument=e.target.value;
+      const p=PRESETS[draft.instrument];
+      draft.contractSize=p.contractSize; draft.lotStep=p.lotStep;
+      render();
+    });
+    document.getElementById('f_contractSize').addEventListener('input', e=>{draft.contractSize=e.target.value; renderKeepTab();});
+    document.getElementById('f_lotStep').addEventListener('input', e=>{draft.lotStep=e.target.value; renderKeepTab();});
+    body.querySelectorAll('#f_direction div').forEach(el=>el.addEventListener('click', ()=>{draft.direction=el.dataset.v; render();}));
+    document.getElementById('f_entry').addEventListener('input', e=>{draft.entry=e.target.value; renderKeepTab();});
+    document.getElementById('f_sl').addEventListener('input', e=>{draft.sl=e.target.value; renderKeepTab();});
+    document.getElementById('f_tp1').addEventListener('input', e=>{draft.tp1=e.target.value; renderKeepTab();});
+    document.getElementById('f_tp2').addEventListener('input', e=>{draft.tp2=e.target.value; renderKeepTab();});
+    document.getElementById('f_date').addEventListener('input', e=>{draft.date=e.target.value; render();});
+    body.querySelectorAll('#f_autoToggle div').forEach(el=>el.addEventListener('click', ()=>{ ui.autoRisk = el.dataset.v==='auto'; render(); }));
+    const manualInput = document.getElementById('f_manualRisk');
+    if(manualInput) manualInput.addEventListener('input', e=>{ui.manualRiskAmount=num(e.target.value); renderKeepTab();});
+    const confirmBtn = document.getElementById('f_confirm');
+    if(confirmBtn) confirmBtn.addEventListener('click', registerTrade);
+
+    function renderKeepTab(){ render(); }
+    function syncButtonOnly(){ /* symbol doesn't affect calc numbers */ }
+  }
+
+  function registerTrade(){
+    const info = riskAmountForDate(draft.date);
+    const riskAmount = ui.autoRisk ? info.amount : (ui.manualRiskAmount || info.amount);
+    const calc = computeTrade(draft, riskAmount);
+    if(!calc || calc.lots<=0) return;
+    const trade = {
+      id: 'tr_'+Date.now()+'_'+Math.floor(Math.random()*1000),
+      date: draft.date,
+      symbol: draft.symbol,
+      instrument: draft.instrument,
+      contractSize: num(draft.contractSize),
+      lotStep: num(draft.lotStep),
+      direction: draft.direction,
+      entry: num(draft.entry), sl: num(draft.sl), tp1: num(draft.tp1), tp2: num(draft.tp2),
+      riskAmountPlanned: riskAmount,
+      lots: calc.lots,
+      actualRisk: calc.actualRisk,
+      potLossTP1: calc.potLossTP1, potLossTP2: calc.potLossTP2,
+      status: 'open', pnl: 0,
+      createdAt: new Date().toISOString()
+    };
+    state.trades.push(trade);
+    save();
+    draft = { symbol:'', instrument:draft.instrument, contractSize:draft.contractSize, lotStep:draft.lotStep,
+              direction:'buy', entry:'', sl:'', tp1:'', tp2:'', date: draft.date, zoneNote:'' };
+    ui.autoRisk = true; ui.manualRiskAmount=0;
+    ui.tab = 'journal';
+    render();
+  }
+
+  function renderJournal(body){
+    if(state.trades.length===0){
+      body.innerHTML = `<div class="tj-empty">No trades registered yet. Add one from the New Trade tab.</div>`;
+      return;
+    }
+    const dates = distinctDatesSorted().sort().reverse();
+    let html = '';
+    let totalPnl=0, totalTrades=0, wins=0, closedTrades=0;
+    dates.forEach(date=>{
+      const trades = state.trades.filter(t=>t.date===date);
+      const dayPnl = trades.filter(t=>t.status!=='open').reduce((s,t)=>s+t.pnl,0);
+      const info = riskAmountForDate(date);
+      totalPnl += dayPnl;
+      html += `<div class="tj-daycard">
+        <div class="tj-daycard-head">
+          <div class="date">${date} <span style="color:var(--paper-dim); font-size:11px;">— Day ${info.dayNum}</span></div>
+          <div class="meta">Risk/trade ${fmt(info.amount)} · ${trades.length} trade(s) · Day P&amp;L <span class="${dayPnl>=0?'pnl-pos':'pnl-neg'}">${dayPnl>=0?'+':''}${fmt(dayPnl)}</span></div>
+        </div>
+        ${trades.map(t=>tradeRow(t)).join('')}
+      </div>`;
+      trades.forEach(t=>{ totalTrades++; if(t.status!=='open'){closedTrades++; if(t.pnl>0) wins++;} });
+    });
+    const runningCapital = state.settings.baseCapital+totalPnl;
+    html += `<div class="tj-footer-stats">
+      <div class="tj-stat"><div class="lbl">Total trades</div><div class="num">${totalTrades}</div></div>
+      <div class="tj-stat"><div class="lbl">Win rate (closed)</div><div class="num">${closedTrades? Math.round(wins/closedTrades*100):0}%</div></div>
+      <div class="tj-stat"><div class="lbl">Total P&amp;L</div><div class="num ${totalPnl>=0?'pnl-pos':'pnl-neg'}">${totalPnl>=0?'+':''}${fmt(totalPnl)}</div></div>
+      <div class="tj-stat"><div class="lbl">Account balance</div><div class="num">${fmt(runningCapital)}</div></div>
+    </div>`;
+    body.innerHTML = html;
+
+    body.querySelectorAll('[data-close]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const id = btn.dataset.close, mode = btn.dataset.mode;
+        const trade = state.trades.find(t=>t.id===id);
+        if(!trade) return;
+        if(mode==='tp1') closeTrade(trade, trade.tp1, 'tp1');
+        else if(mode==='tp2') closeTrade(trade, trade.tp2, 'tp2');
+        else if(mode==='sl') closeTrade(trade, trade.sl, 'sl');
+        else if(mode==='custom'){
+          const val = prompt('Exit price for '+trade.symbol+':');
+          if(val===null || val==='') return;
+          closeTrade(trade, num(val), 'manual');
+        }
+        save(); render();
+      });
+    });
+    body.querySelectorAll('[data-del]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(!confirm('Remove this trade from the journal?')) return;
+        state.trades = state.trades.filter(t=>t.id!==btn.dataset.del);
+        save(); render();
+      });
+    });
+  }
+
+  function tradeRow(t){
+    const badgeMap = {open:'Open', sl:'SL Hit', tp1:'TP1', tp2:'TP2', manual:'Closed'};
+    return `<div class="tj-trade">
+      <div class="tj-trade-top">
+        <div><span class="tj-sym">${esc(t.symbol)}</span> <span class="badge ${t.status}">${badgeMap[t.status]}</span></div>
+        <div class="${t.pnl>0?'pnl-pos':(t.pnl<0?'pnl-neg':'')}" style="font-family:var(--font-mono);">${t.status==='open'?'—':(t.pnl>=0?'+':'')+fmt(t.pnl)}</div>
+      </div>
+      <div class="tj-trade-grid">
+        <div>Entry<b>${fmtNum(t.entry)}</b></div>
+        <div>SL<b>${fmtNum(t.sl)}</b></div>
+        <div>TP1<b>${fmtNum(t.tp1)}</b></div>
+        <div>TP2<b>${fmtNum(t.tp2)}</b></div>
+        <div>Lots<b>${fmtNum(t.lots,2)}</b></div>
+      </div>
+      ${t.status==='open'?`
+      <div class="tj-actions">
+        <button class="tj-btn small ghost" data-close="${t.id}" data-mode="tp1">Mark TP1 hit</button>
+        <button class="tj-btn small ghost" data-close="${t.id}" data-mode="tp2">Mark TP2 hit</button>
+        <button class="tj-btn small ghost" data-close="${t.id}" data-mode="sl">Mark SL hit</button>
+        <button class="tj-btn small ghost" data-close="${t.id}" data-mode="custom">Custom close</button>
+        <button class="tj-btn small danger" data-del="${t.id}">Delete</button>
+      </div>`:`<div class="tj-actions"><button class="tj-btn small danger" data-del="${t.id}">Delete</button></div>`}
+    </div>`;
+  }
+
+  function renderSettings(body){
+    const s = state.settings;
+    body.innerHTML = `
+      <div class="tj-panel">
+        <h4>Capital &amp; risk formula</h4>
+        <div class="tj-field"><label>Currency symbol</label><input id="s_currency" value="${s.currency}"></div>
+        <div class="tj-field"><label>Base capital</label><input id="s_base" type="number" value="${s.baseCapital}"></div>
+        <div class="tj-field"><label>Day 1 risk % (of base capital)</label><input id="s_day1" type="number" step="0.1" value="${s.day1Pct}"></div>
+        <div class="tj-field"><label>Day 2+ risk % (applies until you change it)</label><input id="s_dayN" type="number" step="0.1" value="${s.dayNPct}"></div>
+        <div class="tj-field"><label>Reinvestment % of previous day's profit</label><input id="s_reinvest" type="number" step="1" value="${s.reinvestPct}"></div>
+        <div class="tj-note">Formula: risk-per-trade on a given day = (base capital + reinvestment% × previous day's realized profit) × that day's risk%. Day 1 uses the Day&nbsp;1 % with no prior profit; every day after uses the Day&nbsp;2+ % until you edit it here.</div>
+      </div>
+      <button class="tj-btn" id="s_save">Save settings</button>
+      <div style="height:14px;"></div>
+      <button class="tj-btn ghost" id="s_reset" style="border-color:var(--red); color:var(--red);">Reset journal (delete all trades)</button>
+    `;
+    document.getElementById('s_save').addEventListener('click', ()=>{
+      state.settings.currency = document.getElementById('s_currency').value || '₹';
+      state.settings.baseCapital = num(document.getElementById('s_base').value);
+      state.settings.day1Pct = num(document.getElementById('s_day1').value);
+      state.settings.dayNPct = num(document.getElementById('s_dayN').value);
+      state.settings.reinvestPct = num(document.getElementById('s_reinvest').value);
+      save(); render();
+    });
+    document.getElementById('s_reset').addEventListener('click', ()=>{
+      if(!confirm('This deletes every trade in your journal permanently. Continue?')) return;
+      state.trades = [];
+      save(); render();
+    });
+  }
+
+  function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  load();
+})();
+</script>
+</body>
+</html>
